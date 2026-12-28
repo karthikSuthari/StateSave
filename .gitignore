@@ -1,0 +1,38 @@
+# Gradle / Android
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Secrets & local config (NEVER commit)
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+secrets/
+google-services.json
+**/google-services.json
+service-account*.json
+
+# Firebase local artifacts
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Large local / OS files
+Thumbs.db
+desktop.ini
+*.log

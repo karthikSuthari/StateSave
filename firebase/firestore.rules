@@ -1,0 +1,259 @@
+rules_version = '2';
+
+// ===============================================================
+// StateSave — Cloud Firestore Security Rules (MVP Prototype)
+// ===============================================================
+//
+// Assumed Data Model
+// ---------------------------------------------------------------
+// Collection: /users/{uid}/snapshots/{snapshotId}
+//   - Parent doc /users/{uid} is intentionally NOT required to exist
+//     (Anonymous Auth clients write directly to the snapshots subcollection;
+//     no separate user profile/PII document is stored in the MVP).
+//   - Direct access to /users/{uid}, nested subcollections, and
+//     collectionGroup('snapshots') queries are all denied by default.
+//   - Document ID ({snapshotId}): 1..128 chars matching ^[A-Za-z0-9_-]+$
+//     (accepts Firestore auto-IDs, UUIDs, and simple slug IDs).
+//   - Authentication: Firebase Anonymous Auth (or linked Firebase Auth account).
+//     Ownership is enforced purely by path UID (request.auth.uid == uid).
+//     No `uid` or role field is permitted inside the document payload.
+//   - Spark free-tier write path: Android client writes directly using
+//     FieldValue.serverTimestamp() when Cloud Run is unavailable. When Cloud Run
+//     is enabled, the Firebase Admin SDK bypasses these rules and must enforce
+//     the same schema and full element-by-element validation server-side.
+//
+// Required Fields (11):
+//   - title:         string (1..200 chars)
+//   - summary:       string (1..2000 chars)
+//   - completed:     list (<= 50 items; string <= 500 chars or evidence map)
+//   - inProgress:    list (<= 50 items; string <= 500 chars or evidence map)
+//   - materials:     list (<= 100 items; string <= 200 chars or evidence map)
+//   - nextSteps:     list (<= 50 items; string <= 500 chars or evidence map)
+//   - unknowns:      list (<= 50 items; string <= 500 chars or evidence map)
+//   - createdAt:     timestamp (must equal request.time on create; immutable on update)
+//   - updatedAt:     timestamp (must equal request.time on create and update)
+//   - schemaVersion: int (must equal 1; immutable on update)
+//   - model:         string (1..100 chars, e.g. "gemini-4-hydrogen")
+//
+// Optional Fields (3):
+//   - language:      string (2..20 chars, e.g. "en", "en-IN", "hi", "te")
+//   - userEdited:    bool
+//   - userNotes:     string (0..2000 chars)
+//
+// Evidence Map Shape (from StateSave Sprint Handbook, e.g. `completed` items):
+//   - task:          string (1..500 chars)
+//   - source:        string (1..50 chars, e.g. "image", "audio", "user")
+//   - evidence:      string (0..500 chars)
+//   (Exact allowlist of keys — no raw media, bytes, or base64 keys permitted.)
+//
+// Explicitly Forbidden:
+//   - Raw media blobs, base64 payloads, URLs, arbitrary extra keys,
+//     uid/role/isAdmin fields (blocked by `hasOnly` allowlist).
+//
+// Spark Free-Tier Bounds & CEL Limitation Note:
+//   - Strict string length and list count caps prevent oversized metadata
+//     documents and limit per-read/storage consumption on the Spark free tier
+//     (1 GiB storage, 50k reads / 20k writes / 20k deletes daily).
+//   - Firestore Rules CEL does not support loops over lists and caps rule
+//     evaluation at 1,000 expressions per request. Lists therefore validate
+//     total size plus sampled indices (first, second, and last). Full
+//     element-by-element validation of middle list items (indices 2..size-2)
+//     must also be enforced by the client serializer and Cloud Run backend.
+//
+// Timestamp Validation Note:
+//   - `request.time` equality (`== request.time`) forces the Android client to
+//     write `FieldValue.serverTimestamp()` for `createdAt` and `updatedAt`.
+//     This prevents backdating/future-dating to manipulate dashboard ordering
+//     and works safely with skewed phone clocks and offline queued writes
+//     (the server resolves the sentinel to `request.time` upon commit).
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // Core Auth & Ownership Helpers
+    // ---------------------------------------------------------------
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // ---------------------------------------------------------------
+    // Generic Schema Validation Helpers
+    // ---------------------------------------------------------------
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(data, field, minLen, maxLen) {
+      return data[field] is string &&
+             data[field].size() >= minLen &&
+             data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             (data[field] is string &&
+              data[field].size() >= minLen &&
+              data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ---------------------------------------------------------------
+    // Domain Validators — StateSave Snapshot
+    // ---------------------------------------------------------------
+
+    function isValidSnapshotId(snapshotId) {
+      return snapshotId is string &&
+             snapshotId.size() >= 1 &&
+             snapshotId.size() <= 128 &&
+             snapshotId.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function isValidTextItem(item, maxLen) {
+      return item is string &&
+             item.size() >= 1 &&
+             item.size() <= maxLen;
+    }
+
+    function isValidEvidenceItem(item) {
+      return item is map &&
+             item.keys().hasAll(['task', 'source', 'evidence']) &&
+             item.keys().hasOnly(['task', 'source', 'evidence']) &&
+             item.task is string && item.task.size() >= 1 && item.task.size() <= 500 &&
+             item.source is string && item.source.size() >= 1 && item.source.size() <= 50 &&
+             item.evidence is string && item.evidence.size() <= 500;
+    }
+
+    function isValidFactItem(item, maxTextLen) {
+      return isValidTextItem(item, maxTextLen) || isValidEvidenceItem(item);
+    }
+
+    // Validates list type, Spark free-tier item-count bound, and sampled
+    // elements (first, second, last) within Firestore's 1,000-expression limit.
+    function isValidBoundedFactList(listVal, maxItems, maxTextLen) {
+      return isValidList(listVal, maxItems) &&
+             (listVal.size() == 0 || isValidFactItem(listVal[0], maxTextLen)) &&
+             (listVal.size() <= 1 || isValidFactItem(listVal[1], maxTextLen)) &&
+             (listVal.size() <= 2 || isValidFactItem(listVal[listVal.size() - 1], maxTextLen));
+    }
+
+    function requiredSnapshotFields() {
+      return [
+        'title',
+        'summary',
+        'completed',
+        'inProgress',
+        'materials',
+        'nextSteps',
+        'unknowns',
+        'createdAt',
+        'updatedAt',
+        'schemaVersion',
+        'model'
+      ];
+    }
+
+    function allowedSnapshotFields() {
+      return [
+        'title',
+        'summary',
+        'completed',
+        'inProgress',
+        'materials',
+        'nextSteps',
+        'unknowns',
+        'createdAt',
+        'updatedAt',
+        'schemaVersion',
+        'model',
+        'language',
+        'userEdited',
+        'userNotes'
+      ];
+    }
+
+    // Shared validator invoked on BOTH create and update to eliminate
+    // update-bypass vulnerabilities and prevent schema pollution.
+    function isValidSnapshot(data) {
+      return hasRequiredFields(data, requiredSnapshotFields()) &&
+             hasOnlyAllowedFields(data, allowedSnapshotFields()) &&
+             validStringLength(data, 'title', 1, 200) &&
+             validStringLength(data, 'summary', 1, 2000) &&
+             isValidBoundedFactList(data.completed, 50, 500) &&
+             isValidBoundedFactList(data.inProgress, 50, 500) &&
+             isValidBoundedFactList(data.materials, 100, 200) &&
+             isValidBoundedFactList(data.nextSteps, 50, 500) &&
+             isValidBoundedFactList(data.unknowns, 50, 500) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.schemaVersion is int && data.schemaVersion == 1 &&
+             validStringLength(data, 'model', 1, 100) &&
+             isValidOptionalString(data, 'language', 2, 20) &&
+             isValidOptionalBool(data, 'userEdited') &&
+             isValidOptionalString(data, 'userNotes', 0, 2000);
+    }
+
+    // Enforce server-assigned timestamps via FieldValue.serverTimestamp().
+    function isValidCreateTimestamps(data) {
+      return data.createdAt == request.time &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidUpdateTimestamps(data) {
+      return data.updatedAt == request.time;
+    }
+
+    // ---------------------------------------------------------------
+    // Per-User Snapshots Collection
+    // ---------------------------------------------------------------
+
+    match /users/{uid}/snapshots/{snapshotId} {
+      // Covers both get and list (including dashboard orderBy/limit queries)
+      // scoped strictly to the authenticated user's own subcollection path.
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid) &&
+                       isValidSnapshotId(snapshotId) &&
+                       isValidSnapshot(request.resource.data) &&
+                       isValidCreateTimestamps(request.resource.data);
+
+      allow update: if isOwner(uid) &&
+                       isValidSnapshot(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt', 'schemaVersion']) &&
+                       isValidUpdateTimestamps(request.resource.data);
+
+      allow delete: if isOwner(uid);
+    }
+
+    // ---------------------------------------------------------------
+    // Default Deny — block all other paths, subcollections, and
+    // collection-group queries.
+    // ---------------------------------------------------------------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

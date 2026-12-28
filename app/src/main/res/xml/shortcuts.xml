@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_pause"
+        android:enabled="true"
+        android:icon="@drawable/ic_statesave_logo"
+        android:shortcutShortLabel="@string/shortcut_quick_pause_short"
+        android:shortcutLongLabel="@string/shortcut_quick_pause_long">
+        <intent
+            android:action="com.statesave.app.QUICK_PAUSE"
+            android:targetPackage="com.statesave.app"
+            android:targetClass="com.statesave.app.MainActivity" />
+    </shortcut>
+</shortcuts>

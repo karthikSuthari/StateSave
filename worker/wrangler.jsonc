@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "statesave-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-28",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "GOOGLE_CLOUD_PROJECT": "statesave-hyd-2026",
+    "GEMINI_MODEL": "gemini-3.5-flash-lite",
+    "GEMINI_MODELS": "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-4-hydrogen,gemini-helium",
+    "GEMINI_THINKING_LEVEL": "medium",
+    "GEMINI_API_BASE_URL": "https://generativelanguage.googleapis.com/v1/interactions"
+  },
+  // Store GEMINI_API_KEY as an encrypted Worker secret (never in vars or Git):
+  //   Cloudflare Dashboard -> Workers & Pages -> statesave-relay -> Settings -> Variables & Secrets -> Add Secret
+  //   or: npx wrangler secret put GEMINI_API_KEY
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

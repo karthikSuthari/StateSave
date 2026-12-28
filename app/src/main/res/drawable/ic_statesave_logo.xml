@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+    <!-- Rounded squircle app badge background (22.5% corner radius) -->
+    <path android:pathData="M18,0 H62 A18,18 0 0,1 80,18 V62 A18,18 0 0,1 62,80 H18 A18,18 0 0,1 0,62 V18 A18,18 0 0,1 18,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="74"
+                android:endY="80"
+                android:startX="6"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF14B8A6"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF0F766E"
+                    android:offset="0.46" />
+                <item
+                    android:color="#FF0C2D3E"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Centered StateSave mark (~65% optical fill matching adaptive launcher icon) -->
+    <group
+        android:translateX="-14"
+        android:translateY="-14">
+        <path
+            android:pathData="M46,35 L64.5,35 A11.5,11.5 0 0,1 76,46.5 L76,66.5 A11.5,11.5 0 0,1 64.5,78 L43.5,78 A11.5,11.5 0 0,1 32,66.5 L32,52"
+            android:strokeColor="#FF99F6E4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="5.6" />
+        <path
+            android:fillColor="#FF99F6E4"
+            android:pathData="M35.2,35 L45.8,28.8 L45.8,41.2 Z"
+            android:strokeColor="#FF99F6E4"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2.4" />
+        <path
+            android:pathData="M47.8,50.3 L47.8,62.7 M60.2,50.3 L60.2,62.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeWidth="6.2" />
+    </group>
+</vector>

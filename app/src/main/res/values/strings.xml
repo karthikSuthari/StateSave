@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">StateSave</string>
+    <string name="shortcut_quick_pause_short">Quick Pause</string>
+    <string name="shortcut_quick_pause_long">Pause a task in 1 tap</string>
+</resources>
