@@ -230,7 +230,7 @@ fun DashboardScreen(
                         text = if (uiState.hasUserApiKey) {
                             "Direct AI ready (${uiState.maskedApiKey}) · ${uiState.modelOrder.size} free-tier fallback model(s) · Tap to manage"
                         } else {
-                            "No API key yet — tap here for the 3-step guide to add your free Gemini key."
+                            "Cloud Run AI ready (no key needed) · Tap ⚙️ to add your own Gemini key or reorder models."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (uiState.hasUserApiKey) StateSaveColors.OnTealContainer else StateSaveColors.TextSecondary,
@@ -833,7 +833,7 @@ private fun AiSettingsDialog(
                         urlError = null
                     },
                     label = { Text("API Base URL") },
-                    placeholder = { Text("https://statesave-relay.248r1a05aq-karthik.workers.dev/") },
+                    placeholder = { Text("https://statesave-relay-754416203942.asia-south1.run.app/") },
                     singleLine = true,
                     isError = urlError != null,
                     supportingText = urlError?.let { err -> { Text(err) } },

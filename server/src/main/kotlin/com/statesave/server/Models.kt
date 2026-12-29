@@ -51,7 +51,9 @@ data class ApiError(
 data class HealthResponse(
     val status: String,
     val model: String,
+    val models: List<String> = listOf(model),
     val configured: Boolean,
+    val service: String = "statesave-relay-cloudrun",
 )
 
 @Serializable

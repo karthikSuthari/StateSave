@@ -1,5 +1,6 @@
 package com.statesave.server
 
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -12,6 +13,7 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.header
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -65,7 +67,12 @@ private fun envOrDot(dotEnv: Map<String, String>, key: String, default: String =
 fun main() {
     val dotEnv = loadDotEnv()
     val apiKey = envOrDot(dotEnv, "GEMINI_API_KEY")
-    val model = envOrDot(dotEnv, "GEMINI_MODEL", "gemini-4-hydrogen")
+    val model = envOrDot(dotEnv, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+    val fallbackModels = envOrDot(
+        dotEnv,
+        "GEMINI_MODELS",
+        GeminiClient.FREE_TIER_MODELS.joinToString(","),
+    ).split(",").map { it.trim() }.filter { it.isNotEmpty() }
     val thinkingLevel = envOrDot(dotEnv, "GEMINI_THINKING_LEVEL", "medium")
     val apiUrl = envOrDot(
         dotEnv,
@@ -87,12 +94,13 @@ fun main() {
         thinkingLevel = thinkingLevel,
         apiUrl = apiUrl,
         json = json,
+        fallbackModels = fallbackModels,
     )
     val tokenVerifier = FirebaseTokenVerifier(projectId = projectId, json = json)
     val rateLimiter = SimpleRateLimiter(maxPerMinute = 10)
 
     println(
-        "StateSave relay starting on 0.0.0.0:$port | model=$model | thinking=$thinkingLevel | " +
+        "StateSave relay starting on 0.0.0.0:$port | models=${geminiClient.models.joinToString(",")} | thinking=$thinkingLevel | " +
             "configured=${geminiClient.isConfigured} | devSkipAuth=$devSkipAuth",
     )
     if (devSkipAuth) {
@@ -118,12 +126,23 @@ fun main() {
         }
 
         routing {
+            get("/") {
+                call.respondText(
+                    buildLandingHtml(
+                        configured = geminiClient.isConfigured,
+                        models = geminiClient.models,
+                    ),
+                    ContentType.Text.Html,
+                )
+            }
+
             get("/api/health") {
                 call.respond(
                     HttpStatusCode.OK,
                     HealthResponse(
                         status = "ok",
-                        model = model,
+                        model = geminiClient.models.first(),
+                        models = geminiClient.models,
                         configured = geminiClient.isConfigured,
                     ),
                 )
@@ -392,4 +411,83 @@ fun main() {
             }
         }
     }.start(wait = true)
+}
+
+private fun buildLandingHtml(configured: Boolean, models: List<String>): String {
+    val badgeColor = if (configured) "#10b981" else "#f59e0b"
+    val badgeText = if (configured) "Live · Gemini Ready" else "Starting · Key Pending"
+    val modelsHtml = models.joinToString(" → ") { "<code>$it</code>" }
+    return """
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>StateSave — Ctrl+Z for real-world tasks</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #f1f5f9; line-height: 1.55; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
+    .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+    .logo { width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(135deg,#14b8a6,#0f766e 50%,#0c2d3e); display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #fff; flex-shrink: 0; }
+    h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
+    .sub { color: #94a3b8; margin: 0 0 22px; font-size: 1.05rem; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; background: #1e293b; border: 1px solid #334155; border-radius: 999px; padding: 6px 14px; font-size: 0.85rem; margin-bottom: 24px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: $badgeColor; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 32px; }
+    a.btn { text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 12px; font-size: 0.95rem; }
+    a.primary { background: #2dd4bf; color: #042f2e; }
+    a.secondary { background: #1e293b; color: #f1f5f9; border: 1px solid #475569; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 20px 22px; margin-bottom: 18px; }
+    h2 { margin: 0 0 10px; font-size: 1.1rem; color: #5eead4; }
+    ol { margin: 0; padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    code { background: #0b1220; color: #99f6e4; padding: 2px 6px; border-radius: 6px; font-size: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    .foot { color: #64748b; font-size: 0.85rem; margin-top: 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo">↩‖</div>
+      <h1>StateSave</h1>
+    </div>
+    <p class="sub">Ctrl+Z for real-world tasks — native Android client + Cloud Run Kotlin/Ktor Gemini relay built for Gemini 4 Sprints Hyderabad.</p>
+    <div class="pill"><span class="dot"></span><span>$badgeText · Cloud Run</span></div>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/karthikSuthari/StateSave/raw/main/releases/StateSave-v1.0.0.apk">Download Android APK (v1.0.0)</a>
+      <a class="btn secondary" href="https://github.com/karthikSuthari/StateSave">GitHub Source &amp; README</a>
+      <a class="btn secondary" href="/api/health">Health JSON</a>
+    </div>
+    <div class="card">
+      <h2>Judge Test Instructions (2 Minutes)</h2>
+      <ol>
+        <li>Download and install the signed Android APK on any Android 7.0+ phone (no login screen — Anonymous Auth runs automatically).</li>
+        <li><strong>Works out of the box</strong> against this Cloud Run HTTPS relay — or optionally paste your own free Gemini API key in <strong>⚙️ Settings</strong> (encrypted locally with Android Keystore AES-256-GCM).</li>
+        <li>Tap <strong>New Capture</strong>, snap 1–3 photos of a workspace/object, add a voice or typed claim (try making a false claim like <em>"it's already plugged in/boiled"</em>), and watch StateSave flag contradictions in <code>unknowns</code> and draw red <code>box_2d</code> boxes directly on the photo.</li>
+        <li>Save reviewed JSON to Firestore, test <strong>Before → After</strong> via <strong>Update State</strong>, ask a follow-up question, and tap <strong>Listen</strong> for offline on-device TTS.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>Fallback Model Chain</h2>
+      <p style="margin:0">$modelsHtml</p>
+    </div>
+    <div class="card">
+      <h2>Relay API Endpoints</h2>
+      <table>
+        <tr><th>Method</th><th>Path</th><th>Auth</th><th>Purpose</th></tr>
+        <tr><td><code>GET</code></td><td><code>/api/health</code></td><td>Public</td><td>Readiness, active model fallback chain</td></tr>
+        <tr><td><code>POST</code></td><td><code>/api/analyze</code></td><td>Firebase ID Token</td><td>1–3 photos + optional audio/note/previousState → validated draft + <code>box_2d</code></td></tr>
+        <tr><td><code>POST</code></td><td><code>/api/resume</code></td><td>Firebase ID Token</td><td>Grounded follow-up Q&amp;A strictly from saved snapshot facts</td></tr>
+      </table>
+    </div>
+    <p class="foot">Privacy: Photos and bounding boxes stay strictly on-device; only reviewed structured JSON is persisted per-UID in Firestore (<code>users/{uid}/snapshots/{id}</code>). Free-tier Gemini demo — synthetic/non-sensitive captures only.</p>
+  </div>
+</body>
+</html>
+    """.trimIndent()
 }

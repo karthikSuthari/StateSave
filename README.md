@@ -6,46 +6,40 @@ Built as a native Android app (Kotlin, Jetpack Compose Material 3, Light + Dark 
 
 ---
 
-## Download APK (Android 7.0+)
+## Live Deployment & Download (No Laptop, No API Key Required)
 
-> **[Download StateSave-v1.0.0.apk](https://github.com/karthikSuthari/StateSave/raw/main/releases/StateSave-v1.0.0.apk)** · Signed Release APK (`v1.0.0`, ~20 MB, `arm64-v8a` / `armeabi-v7a` / `x86` / `x86_64`)
+- **Live Cloud Run Service (Sprint Credits — `gdp-event-ivydzz`):** **https://statesave-relay-754416203942.asia-south1.run.app**
+  - Open in any browser for live health status, architecture summary, API reference, and judge test instructions.
+  - Health endpoint: [`/api/health`](https://statesave-relay-754416203942.asia-south1.run.app/api/health)
+- **Download Signed Android APK (Android 7.0+):** **[StateSave-v1.0.0.apk](https://github.com/karthikSuthari/StateSave/raw/main/releases/StateSave-v1.0.0.apk)** (~20 MB, `arm64-v8a` / `armeabi-v7a` / `x86` / `x86_64`)
 
-Works **independently on any Android phone over mobile data or Wi-Fi** — no laptop, no sign-up screen, no USB cable required.
+Works **out of the box** on any Android phone over mobile data or Wi-Fi against the live Cloud Run backend — **no laptop, no login screen, no API key required.** *(Optional: power users can also paste their own free Gemini API key in **⚙️ Settings** to run directly on-device.)*
 
 ---
 
-## Quick Start: Get a Free Gemini API Key & Start Using StateSave
+## Quick Start (Judges & Users)
 
-StateSave never embeds a developer API key inside the APK. Instead, each user adds **their own free Gemini API key** from Google AI Studio. It is encrypted on your phone with **Android Keystore (`AES-256-GCM`)** and never uploaded to Firestore or any relay server.
+### Option 1 — Instant Use (Default Cloud Run Backend)
+1. Download and install [`StateSave-v1.0.0.apk`](https://github.com/karthikSuthari/StateSave/raw/main/releases/StateSave-v1.0.0.apk) (allow **Install unknown apps** if prompted).
+2. Open **StateSave** — Anonymous Auth signs in automatically in the background (no login form).
+3. Tap **New Capture**, snap 1–3 photos, add a voice or typed claim (try a contradicting claim like *"the cable is unplugged"* or *"the container is open"*), and review the red `box_2d` callout box and `unknowns` list.
+4. Save to Firestore, try **Update State** for **Before → After** checkpoints, ask a follow-up question under **Ask About This Task**, and tap **Listen** for offline on-device TTS.
 
-### Step 1 — Install the App
-1. Download [`StateSave-v1.0.0.apk`](https://github.com/karthikSuthari/StateSave/raw/main/releases/StateSave-v1.0.0.apk) on your Android phone.
-2. Tap the downloaded APK and allow **Install unknown apps** if Android prompts you.
-3. Open **StateSave**. Anonymous sign-in runs automatically in the background (no login form).
-
-### Step 2 — Get Your Free Gemini API Key (30 Seconds)
-1. In StateSave, tap the **banner at the top of the Dashboard** (or tap the **⚙️ Settings** icon in the top-right bar).
-2. Under **How to get your free key**, tap **Open Google AI Studio** — this opens [`aistudio.google.com/apikey`](https://aistudio.google.com/apikey).
-3. Sign in with your Google account.
-4. Tap **Create API key**, select or create a free-tier project (no credit card required), and **Copy** the generated key (starts with `AIza...`).
-
-### Step 3 — Paste It Into StateSave
-1. Switch back to **StateSave**.
-2. Paste your key into **Paste Gemini API Key** and tap **Save Key**.
-   - The key is encrypted on-device and shown masked (for example, `AIza••••9x2Q`).
-   - You can **Replace** or **Remove** it anytime inside **⚙️ Settings**.
-3. *(Optional)* Under **Free-Tier Fallback Models**, keep multiple models checked (or reorder them with **↑**). If one model hits a rate limit (`429`), overload (`503`), unavailable error (`404`), or timeout, StateSave **automatically switches to the next model**:
+### Option 2 — Optional: Bring Your Own Free Gemini API Key (On-Device BYOK)
+StateSave never embeds a developer API key inside the APK. If you want to bypass the relay and call Gemini directly from your phone (encrypted with **Android Keystore `AES-256-GCM`**):
+1. Tap the **banner at the top of the Dashboard** (or the **⚙️ Settings** icon).
+2. Tap **Open Google AI Studio** (`aistudio.google.com/apikey`), sign in, click **Create API key**, and copy the key (`AIza...`).
+3. Paste it into **Paste Gemini API Key** and tap **Save Key**.
+4. *(Optional)* Toggle or reorder **Free-Tier Fallback Models** (`↑`). If one model hits `429`, `503`, `404`, or timeout, StateSave automatically switches to the next:
    1. `gemini-3.5-flash-lite` *(fastest default)*
    2. `gemini-3.8-flash`
    3. `gemini-4-hydrogen`
    4. `gemini-helium`
-   *(Paid models such as `carbon`, `neon`, and `argon` are excluded by default.)*
-4. Tap **Done**, then tap **New Capture** to pause your first task!
+   *(Paid models `carbon`, `neon`, and `argon` are excluded by default.)*
 
 > **Troubleshooting:**
-> - **Invalid / rejected key (`401`/`403`):** Open **⚙️ Settings**, verify the copied key has no extra spaces, and tap **Save Key**.
 > - **Offline voice (`Listen` button):** If Hindi, Telugu, or English offline speech isn't installed on your phone, tap **Install Voice** inside the Resume screen to open Android's TTS voice installer.
-> - **Optional Relay URL:** Leaving no personal key saved falls back to the **Relay Server URL** field in **⚙️ Settings** (defaults to `https://statesave-relay.248r1a05aq-karthik.workers.dev/`, a Cloudflare Worker relay that requires its server-side `GEMINI_API_KEY` secret to be configured by the operator).
+> - **Invalid personal key (`401`/`403`):** Open **⚙️ Settings**, remove or replace your key (removing it returns immediately to the Cloud Run backend).
 
 ---
 
@@ -74,10 +68,12 @@ flowchart TD
     App --> WM["WorkManager (QuickPauseWorker + ResumeReminderWorker)"]
     App --> TTS["Android TextToSpeech (offline EN / HI / TE)"]
     App --> FB["Firebase Anonymous Auth + Cloud Firestore (JSON only)"]
-    App -- "User's own key (default BYOK)" --> Gemini["Gemini Interactions API v1 (4 free-tier models fallback)"]
-    WM -- "User's own key (default BYOK)" --> Gemini
-    App -. "No local key (optional relay)" .-> Worker["Cloudflare Worker (worker/, HTTPS)"]
-    Worker --> Gemini
+    App -- "Default (zero key needed)" --> CloudRun["Cloud Run Relay (server/, Kotlin/Ktor, asia-south1)"]
+    WM -- "Default (zero key needed)" --> CloudRun
+    CloudRun --> Gemini["Gemini Interactions API v1 (4 free-tier models fallback)"]
+    App -. "Optional BYOK key" .-> Gemini
+    App -. "Optional alt relay" .-> Worker["Cloudflare Worker (worker/, HTTPS)"]
+    Worker -.-> Gemini
 ```
 
 ### Privacy & Data Boundaries
@@ -104,8 +100,8 @@ StateSave/
 │       ├── ui/                   # Dashboard, Capture, Review, Resume screens + Light/Dark Theme
 │       ├── voice/                # Offline locale-aware TextToSpeech controller
 │       └── work/                 # QuickPauseWorker & ResumeReminderWorker
-├── worker/                       # Standalone Cloudflare Worker HTTPS relay (optional fallback)
-├── server/                       # Local Kotlin/Ktor 3-route relay (optional dev/LAN mode)
+├── worker/                       # Optional Cloudflare Worker HTTPS relay
+├── server/                       # Cloud Run Kotlin/Ktor relay (Dockerfile, landing page, 4-model fallback)
 ├── firebase/                     # Firestore security rules (users/{uid}/snapshots/{id})
 ├── fixtures/                     # Synthetic demo photo + audio fixture docs
 └── releases/
@@ -126,9 +122,10 @@ StateSave/
 .\gradlew.bat :app:testDebugUnitTest :app:assembleRelease
 ```
 
-### Optional Relay Backends
-- **Cloudflare Worker (`worker/`):** Zero-cost HTTPS relay (`wrangler.jsonc`). Set `GEMINI_API_KEY` as an encrypted Worker secret — never inside `vars` or Git.
-- **Local Kotlin/Ktor relay (`server/`):** Copy `.env.example` → `.env`, add `GEMINI_API_KEY`, and run `.\gradlew.bat :server:run`.
+### Relay Backends
+- **Google Cloud Run (`server/`, default production):** Deployed on `gdp-event-ivydzz` (`asia-south1`) at `https://statesave-relay-754416203942.asia-south1.run.app`. Containerized via `server/Dockerfile` after `.\gradlew.bat :server:installDist`.
+- **Cloudflare Worker (`worker/`, optional free-tier alt):** Zero-cost HTTPS relay (`wrangler.jsonc`). Set `GEMINI_API_KEY` as an encrypted Worker secret — never inside `vars` or Git.
+- **Local Kotlin/Ktor (`server/`, dev):** Copy `.env.example` → `.env`, add `GEMINI_API_KEY`, and run `.\gradlew.bat :server:run`.
 
 ---
 

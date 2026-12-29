@@ -4,9 +4,9 @@
 > Checklist & architecture live in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Repo runbook lives in [.agents/skills/statesave-dev/SKILL.md](.agents/skills/statesave-dev/SKILL.md).
 
 ## Current Status
-- **Active milestone:** **StateSave v3 (Phases 1 + 2 + 3)** **complete & verified live on `LAVA LXX529` (Android 16, SDK 36)**
-- **Mode:** INR 0 / free tier (`GEMINI_MODEL=gemini-3.5-flash-lite` in `.env`; Spark Firestore `statesave-hyd-2026`; local Ktor relay running on `192.168.137.1:8080`)
-- **Last updated:** 2026-12-28 15:40 IST
+- **Active milestone:** **Deployed to Cloud Run (`gdp-event-ivydzz`, `asia-south1`) + Kaggle Writeup ready**
+- **Mode:** Sprint credits (`gdp-event-ivydzz`, `https://statesave-relay-754416203942.asia-south1.run.app`, `configured:true`, 4-model free-tier fallback) + Spark Firestore (`statesave-hyd-2026`)
+- **Last updated:** 2026-12-29 17:00 IST
 
 ## Completed
 - **2026-12-28 11:49–12:46 IST** — Planned, scaffolded, built, and verified **P0 MVP** end-to-end on `LAVA LXX529` (Capture → Analyze → Review → Firestore Save → force-close reload → offline English TTS `en-in-x-enc-local`).
@@ -27,6 +27,7 @@
   - **On-device BYOK + Multi-model fallback (`:app`):** Added `LocalKeyStore` (Android Keystore AES-256-GCM encrypted API key + ordered free-tier fallback chain, paid `carbon`/`neon`/`argon` blocked), `DirectGeminiClient` (direct HTTPS `v1/interactions` with `40s` call timeout, automatic failover on `429`/`404`/`5xx`/timeout/network, stops immediately on `401`/`403`), `AnalyzeClient` routing (local key first, relay fallback), and `AiSettingsDialog` on `Dashboard`. Unit tests (`DirectGeminiClientTest`) passed.
   - **Signed `app-release.apk`:** Created gitignored local keystore (`secrets/statesave-release.keystore` + `keystore.properties`), fixed `lintVitalRelease` (`ActivityCompat.requestPermissions`), built & verified signed release APK (`v1.0.0`, HTTPS-only `statesave-relay` default, zero fixtures, zero hardcoded keys).
 - **2026-12-28 15:40 IST** — Published to [github.com/karthikSuthari/StateSave](https://github.com/karthikSuthari/StateSave) (`main`, tag `v1.0.0`, direct APK download verified `HTTP 200`, in-app 30-second API key guide + **Open Google AI Studio** button). Tightened grounding & visual highlight de-duplication prompt across `:app`, `worker/`, and `:server` after complex multi-module board benchmark (`gemini-3.5-flash-lite`: `8.87s` → `6.97s`, **3/3** contradictions caught incl. unwired relay terminals, zero duplicate boxes; `gemini-3.8-flash` hit `503` in `3.05s`). Redeployed Cloudflare Worker, rebuilt signed `releases/StateSave-v1.0.0.apk`, all tests passed (`:server:test`, `:app:testDebugUnitTest`, `:app:assembleRelease`).
+- **2026-12-29 17:00 IST** — **Cloud Run sprint deployment live on `gdp-event-ivydzz` (`asia-south1`):** Upgraded `:server` with `Dockerfile`, `.dockerignore`, 4-model free-tier fallback, and HTML judge landing page on `GET /`. Deployed `statesave-relay` (`https://statesave-relay-754416203942.asia-south1.run.app`); verified `GET /api/health` (`200`, `configured:true`, 4 models), `GET /` (`200`, `Live · Gemini Ready`), and unauth `POST /api/analyze` (`401`). Rebuilt signed `releases/StateSave-v1.0.0.apk` pointing at Cloud Run by default (BYOK optional). Generated 16:9 cover image & drafted Kaggle Writeup.
 - **2026-12-28 14:49 IST** — Added **StateSave** app logo & adaptive launcher icon set (open rounded-square frame + Ctrl+Z rewind arrow + dual pause pills; `#14B8A6 → #0F766E → #0C2D3E` gradient, `#99F6E4` / `#FFFFFF` mark): `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `ic_statesave_logo.xml`, `ic_statesave_mark.xml`, `mipmap-anydpi-v26/ic_launcher{,_round}.xml`, and API 24–25 `mipmap-{mdpi..xxxhdpi}` PNG fallbacks. Wired into `AndroidManifest.xml`, `QuickPauseTileService`, `shortcuts.xml`, and `DashboardScreen` TopAppBar (`34.dp`). Built (`:app:testDebugUnitTest :app:assembleDebug`), installed, and visually verified on `LAVA LXX529` (`192.168.137.18:40267`).
 
 ## Phase 4 (Deferred — Approval Gated)

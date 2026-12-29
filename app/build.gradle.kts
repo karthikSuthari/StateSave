@@ -21,7 +21,7 @@ val keystoreProps = Properties().apply {
 val prodApiBaseUrlRaw = localProps.getProperty("PROD_API_BASE_URL")
     ?.trim()
     ?.takeIf { it.isNotEmpty() }
-    ?: "https://statesave-relay.248r1a05aq-karthik.workers.dev/"
+    ?: "https://statesave-relay-754416203942.asia-south1.run.app/"
 val prodApiBaseUrl = if (prodApiBaseUrlRaw.endsWith("/")) prodApiBaseUrlRaw else "$prodApiBaseUrlRaw/"
 
 val apiBaseUrlRaw = localProps.getProperty("API_BASE_URL")

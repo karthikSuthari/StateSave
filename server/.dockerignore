@@ -1,0 +1,13 @@
+src/
+build/tmp/
+build/classes/
+build/test-results/
+build/reports/
+build/libs/
+build/distributions/
+build/scripts/
+build/generated/
+build.gradle.kts
+*.md
+*.log
+.env
