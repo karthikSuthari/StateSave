@@ -43,6 +43,21 @@ StateSave never embeds a developer API key inside the APK. If you want to bypass
 
 ---
 
+## Why StateSave? (vs. ChatGPT, Gemini, Claude, Notepad & Todo Apps)
+
+General AI chats are built for **prompting conversations**. Notepad and Todo apps are built for **typing what you *think* you finished**. Neither is built for a 3-second real-world interruption where you return hours later to a half-built circuit, shelf, or meal:
+
+| Capability | ChatGPT / Gemini / Claude Chat | Notepad / Todo App | **StateSave** |
+| --- | --- | --- | --- |
+| **Capture friction** | Open → new chat → upload → write prompt → wait | Manually type every step | **1-tap tile/shortcut → snap 1–3 photos + voice → lock phone** (`WorkManager` Quick Pause) |
+| **Contradiction honesty** | Often agrees with your text unless prompted carefully | Blindly stores what you type | **Strict schema** separating `image` vs. `audio` vs. `user` vs. `unknowns`; contradictions go to `unknowns`, never `completed` |
+| **Visual proof** | Long text reply | Plain bullets | **On-device `box_2d` callout boxes** (red contradiction, amber remaining, teal evidence) |
+| **Progress over time** | Buried in chat scrollback | Flat checklist | **Grouped `v1 → v2 → v3` checkpoints** + side-by-side **Before → After** thumbnails + diff summary |
+| **Hands-free offline resume** | Needs internet + reading | Reading only | **Offline on-device TTS (`EN / HI / TE`)** + grounded Q&A with citations |
+| **Photo privacy** | Raw photos stored in chat history | Raw photos synced to cloud | **Photos & boxes stay strictly on-device**; Firestore stores reviewed JSON only |
+
+---
+
 ## Key Features
 
 - **Direct On-Device AI (BYOK) + Multi-Model Fallback:** Calls the Gemini Interactions API (`v1/interactions`) directly over HTTPS using your Android Keystore-encrypted key, with automatic failover across 4 free-tier models (`40s` per-model timeout).
